@@ -1,0 +1,259 @@
+/* Import Mol* styles */
+@import 'molstar/lib/mol-plugin-ui/skin/light.scss';
+
+.app {
+  display: flex;
+  height: 100vh;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+}
+
+.sidebar {
+  width: 350px;
+  padding: 20px;
+  background-color: #f8f9fa;
+  border-right: 1px solid #dee2e6;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar h1 {
+  margin: 0 0 5px 0;
+  font-size: 24px;
+  color: #333;
+  font-weight: 600;
+}
+
+.subtitle {
+  margin: 0 0 25px 0;
+  font-size: 14px;
+  color: #666;
+  font-style: italic;
+}
+
+.prediction-form {
+  margin-bottom: 25px;
+}
+
+.form-group {
+  margin-bottom: 15px;
+}
+
+.form-group label {
+  display: block;
+  margin-bottom: 5px;
+  font-weight: 500;
+  color: #333;
+  font-size: 14px;
+}
+
+.form-group input,
+.form-group select {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  font-size: 14px;
+  background-color: white;
+  box-sizing: border-box;
+}
+
+.form-group input:focus,
+.form-group select:focus {
+  outline: none;
+  border-color: #007bff;
+  box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.25);
+}
+
+.form-group input:disabled,
+.form-group select:disabled {
+  background-color: #f8f9fa;
+  color: #6c757d;
+}
+
+.predict-btn {
+  width: 100%;
+  padding: 12px;
+  background-color: #007bff;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  font-size: 16px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.predict-btn:hover:not(:disabled) {
+  background-color: #0056b3;
+}
+
+.predict-btn:disabled {
+  background-color: #6c757d;
+  cursor: not-allowed;
+}
+
+.error-message {
+  background-color: #f8d7da;
+  color: #721c24;
+  padding: 12px;
+  border: 1px solid #f5c6cb;
+  border-radius: 4px;
+  margin-bottom: 20px;
+  font-size: 14px;
+}
+
+.results {
+  margin-top: 20px;
+}
+
+.results h3 {
+  margin: 0 0 15px 0;
+  font-size: 18px;
+  color: #333;
+  font-weight: 600;
+}
+
+.pockets-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 15px;
+}
+
+.pocket {
+  background-color: white;
+  border: 2px solid #e9ecef;
+  border-radius: 6px;
+  padding: 12px;
+  transition: all 0.2s ease;
+  cursor: pointer;
+}
+
+.pocket:hover {
+  border-color: #007bff;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.pocket.visible {
+  border-color: #28a745;
+  background-color: #f8fff9;
+}
+
+.pocket-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.pocket-title {
+  font-size: 16px;
+  color: #333;
+}
+
+.pocket-prob {
+  font-size: 14px;
+  font-weight: 600;
+  color: #007bff;
+  background-color: #e3f2fd;
+  padding: 2px 8px;
+  border-radius: 12px;
+}
+
+.toggle-btn {
+  background-color: #6c757d;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  padding: 6px 12px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background-color 0.2s;
+  margin-bottom: 8px;
+}
+
+.visible .toggle-btn {
+  background-color: #dc3545;
+}
+
+.toggle-btn:hover {
+  opacity: 0.8;
+}
+
+.pocket-details {
+  margin-top: 8px;
+}
+
+.residues-text {
+  font-family: 'Courier New', monospace;
+  font-size: 12px;
+  color: #666;
+  background-color: #f8f9fa;
+  padding: 4px 6px;
+  border-radius: 3px;
+  word-break: break-all;
+}
+
+.results-note {
+  background-color: #e7f3ff;
+  padding: 10px;
+  border-radius: 4px;
+  color: #0066cc;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.viewer {
+  flex: 1;
+  position: relative;
+  background-color: #f5f5f5;
+}
+
+.molstar-container {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
+
+.viewer-loading {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  color: #666;
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+  .app {
+    flex-direction: column;
+  }
+  
+  .sidebar {
+    width: 100%;
+    height: auto;
+    max-height: 50vh;
+  }
+  
+  .viewer {
+    height: 50vh;
+  }
+}
+
+/* Mol* specific overrides */
+.msp-plugin {
+  border: none !important;
+}
+
+.msp-layout-expanded .msp-layout-static {
+  position: relative !important;
+}
+
+/* Custom styling for pocket visualization */
+.pocket-rank-1 { border-left: 4px solid #ff6b6b; }
+.pocket-rank-2 { border-left: 4px solid #4ecdc4; }
+.pocket-rank-3 { border-left: 4px solid #45b7d1; }
