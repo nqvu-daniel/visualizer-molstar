@@ -3,6 +3,7 @@ import axios from 'axios';
 import { createPluginUI } from 'molstar/lib/mol-plugin-ui';
 import { renderReact18 } from 'molstar/lib/mol-plugin-ui/react18';
 import { PluginUIContext } from 'molstar/lib/mol-plugin-ui/context';
+import { DefaultPluginUISpec } from 'molstar/lib/mol-plugin-ui/spec';
 import { Script } from 'molstar/lib/mol-script/script';
 import { StructureSelection } from 'molstar/lib/mol-model/structure/query';
 import 'molstar/lib/mol-plugin-ui/skin/light.scss';
@@ -21,11 +22,45 @@ function App() {
   const [model, setModel] = useState('ensemble');
   const [results, setResults] = useState<Results | null>(null);
   const [pdbId, setPdbId] = useState('5DKK');
-  const [chain, setChain] = useState('A');
+  const [chain, setChain] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [plugin, setPlugin] = useState<PluginUIContext | null>(null);
   const [visiblePockets, setVisiblePockets] = useState<Set<string>>(new Set());
+  const [logs, setLogs] = useState<string[]>([]);
+  
+  // Save/restore plugin state
+  const saveSettings = () => {
+    if (plugin) {
+      const snapshot = plugin.state.getSnapshot({ 
+        canvas3d: true, 
+        camera: true,
+        behavior: true 
+      });
+      localStorage.setItem('molstar-settings', JSON.stringify(snapshot));
+    }
+  };
+  
+  const loadSettings = () => {
+    const saved = localStorage.getItem('molstar-settings');
+    if (saved && plugin) {
+      try {
+        const snapshot = JSON.parse(saved);
+        plugin.state.setSnapshot(snapshot);
+      } catch (err) {
+        console.error('Failed to restore settings:', err);
+      }
+    }
+  };
+
+  // Logging functions
+  const addLog = (message: string, type: 'info' | 'error' | 'success' = 'info') => {
+    const timestamp = new Date().toLocaleTimeString();
+    const logMessage = `[${timestamp}] ${type.toUpperCase()}: ${message}`;
+    setLogs(prev => [...prev.slice(-49), logMessage]); // Keep last 50 logs
+  };
+
+  const clearLogs = () => setLogs([]);
   const molstarRef = createRef<HTMLDivElement>();
 
   useEffect(() => {
@@ -35,12 +70,33 @@ function App() {
       try {
         const molstarPlugin = await createPluginUI({
           target: molstarRef.current,
-          render: renderReact18
+          render: renderReact18,
+          spec: {
+            ...DefaultPluginUISpec(),
+            layout: {
+              initial: {
+                isExpanded: false,
+                showControls: true,
+                regionState: {
+                  left: 'full',
+                  top: 'hidden',
+                  right: 'hidden', 
+                  bottom: 'hidden'
+                }
+              }
+            },
+            components: {
+              remoteState: 'default'
+            }
+          }
         });
 
         setPlugin(molstarPlugin);
+        addLog('Mol* viewer initialized successfully', 'success');
+        
       } catch (err) {
         console.error('Failed to initialize Mol*:', err);
+        addLog('Failed to initialize Mol* viewer', 'error');
         setError('Failed to initialize Mol* viewer');
       }
     }
@@ -56,6 +112,8 @@ function App() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    addLog('=== FORM SUBMISSION EVENT ===', 'info');
+    addLog(`Form submitted by user interaction`, 'info');
     setLoading(true);
     setError(null);
     
@@ -64,29 +122,68 @@ function App() {
     formData.append('chain', chain);
     formData.append('model', model);
     
+    addLog('=== API REQUEST PREPARATION ===', 'info');
+    addLog(`FormData contents: pdb=${pdbId}, chain=${chain}, model=${model}`, 'info');
+    addLog(`Request URL: /api`, 'info');
+    addLog(`Request method: POST`, 'info');
+    addLog(`Content-Type: multipart/form-data`, 'info');
+    
     try {
+      addLog(`Starting prediction for PDB: ${pdbId}, Chain: ${chain}, Model: ${model}`, 'info');
+      addLog('=== SENDING API REQUEST ===', 'info');
+      
       const response = await axios.post('/api', formData, {
         headers: {
           'Content-Type': 'multipart/form-data',
         },
       });
       
+      addLog('=== API RESPONSE RECEIVED ===', 'success');
+      addLog(`Response status: ${response.status}`, 'info');
+      addLog(`Response headers: ${JSON.stringify(response.headers)}`, 'info');
+      addLog(`Response data type: ${typeof response.data}`, 'info');
+      addLog(`Response data keys: [${Object.keys(response.data).join(', ')}]`, 'info');
+      addLog(`Raw response data: ${JSON.stringify(response.data)}`, 'info');
+      
+      // Check if response contains error
+      if (response.data.error || response.data.original_error) {
+        addLog('API returned error response', 'error');
+        const errorMsg = response.data.error || response.data.original_error || 'Unknown error from PASSer API';
+        setError(errorMsg);
+        addLog(`Error: ${errorMsg}`, 'error');
+        return;
+      }
+      
       setResults(response.data);
+      addLog(`Prediction completed. Found ${Object.keys(response.data).length} pockets`, 'success');
+      
+      addLog('=== PARSING API RESPONSE ===', 'info');
+      Object.entries(response.data).forEach(([rank, data]: [string, any]) => {
+        addLog(`Pocket ${rank}: probability=${data.prob}, residues="${data.residues}"`, 'info');
+        addLog(`Pocket ${rank} residue format: VMD selection syntax`, 'info');
+      });
       
       // Load structure in Mol*
       if (plugin) {
+        addLog(`Loading structure: ${pdbId}`, 'info');
         await loadStructure(pdbId);
         
         // Clear previous selections
         plugin.managers.interactivity.lociSelects.deselectAll();
         setVisiblePockets(new Set());
+        
+        // Try to restore camera settings after loading
+        setTimeout(() => loadSettings(), 1000);
       }
     } catch (err: any) {
       console.error('Prediction failed:', err);
+      addLog('Prediction failed', 'error');
       if (err.response?.data?.error) {
         setError(err.response.data.error);
+        addLog(`Error: ${err.response.data.error}`, 'error');
       } else {
         setError('Prediction failed. Please try again.');
+        addLog('Unknown prediction error', 'error');
       }
     } finally {
       setLoading(false);
@@ -97,20 +194,40 @@ function App() {
     if (!plugin) return;
     
     try {
-      // Clear existing structures first
+      addLog('=== STRUCTURE LOADING PROCESS ===', 'info');
+      addLog(`Clearing existing structures from plugin`, 'info');
       await plugin.clear();
       
+      const structureUrl = `https://files.rcsb.org/download/${pdbId}.pdb`;
+      addLog(`Downloading structure from: ${structureUrl}`, 'info');
+      addLog(`File format: PDB`, 'info');
+      addLog(`Binary mode: false`, 'info');
+      
       const data = await plugin.builders.data.download({
-        url: `https://files.rcsb.org/download/${pdbId}.pdb`,
+        url: structureUrl,
         isBinary: false
       }, { state: { isGhost: true } });
       
+      addLog(`Structure data downloaded successfully`, 'success');
+      addLog(`Data size: ${data.data ? 'present' : 'missing'}`, 'info');
+      addLog(`Data state: isGhost=true (not visible in state tree)`, 'info');
+      
+      addLog('=== PARSING TRAJECTORY ===', 'info');
       const trajectory = await plugin.builders.structure.parseTrajectory(data, 'pdb');
+      addLog(`Trajectory parsed from PDB format`, 'success');
+      addLog(`Trajectory object created for structure hierarchy`, 'info');
+      
+      addLog('=== APPLYING VISUAL REPRESENTATION ===', 'info');
+      addLog(`Applying preset: 'default'`, 'info');
       await plugin.builders.structure.hierarchy.applyPreset(trajectory, 'default');
+      addLog(`Default preset applied - structure now visible with standard representation`, 'success');
       
       console.log('Structure loaded successfully:', pdbId);
+      addLog(`Structure ${pdbId} loaded successfully`, 'success');
     } catch (err) {
       console.error('Failed to load structure:', err);
+      addLog(`Failed to load structure: ${pdbId}`, 'error');
+      addLog(`Error details: ${err}`, 'error');
       setError(`Failed to load PDB structure: ${pdbId}`);
     }
   };
@@ -118,25 +235,38 @@ function App() {
   const togglePocketVisibility = (pocketRank: string, residueSelection: string) => {
     if (!plugin) return;
 
+    addLog('=== POCKET VISIBILITY TOGGLE ===', 'info');
+    addLog(`User clicked on pocket ${pocketRank}`, 'info');
+    addLog(`Current visible pockets: [${Array.from(visiblePockets).join(', ')}]`, 'info');
+    addLog(`Target residue selection: "${residueSelection}"`, 'info');
+
     const newVisiblePockets = new Set(visiblePockets);
     
     if (visiblePockets.has(pocketRank)) {
-      // Hide pocket
+      addLog(`=== HIDING POCKET ${pocketRank} ===`, 'info');
       newVisiblePockets.delete(pocketRank);
+      addLog(`Calling plugin.managers.interactivity.lociSelects.deselectAll()`, 'info');
       plugin.managers.interactivity.lociSelects.deselectAll();
+      addLog(`All selections cleared from 3D viewer`, 'info');
+      addLog(`Hidden pocket ${pocketRank}`, 'success');
       
       // Re-select other visible pockets
+      addLog(`Re-selecting remaining visible pockets: [${Array.from(newVisiblePockets).join(', ')}]`, 'info');
       newVisiblePockets.forEach(rank => {
         if (results?.[rank]) {
+          addLog(`Re-selecting pocket ${rank} residues: "${results[rank].residues}"`, 'info');
           selectResidues(results[rank].residues);
         }
       });
     } else {
-      // Show pocket
+      addLog(`=== SHOWING POCKET ${pocketRank} ===`, 'info');
       newVisiblePockets.add(pocketRank);
+      addLog(`Calling selectResidues() for: "${residueSelection}"`, 'info');
       selectResidues(residueSelection);
+      addLog(`Showing pocket ${pocketRank}`, 'success');
     }
     
+    addLog(`Updated visible pockets: [${Array.from(newVisiblePockets).join(', ')}]`, 'info');
     setVisiblePockets(newVisiblePockets);
   };
 
@@ -144,49 +274,128 @@ function App() {
     if (!plugin) return;
 
     try {
+      addLog('=== RESIDUE SELECTION PROCESS ===', 'info');
+      addLog(`Input selection string: "${selectionString}"`, 'info');
+      
       // Get the current structure
       const structures = plugin.managers.structure.hierarchy.current.structures;
-      if (structures.length === 0) return;
+      addLog(`Available structures count: ${structures.length}`, 'info');
+      if (structures.length === 0) {
+        addLog(`No structures available for selection`, 'error');
+        return;
+      }
       
       const structure = structures[0]?.cell.obj?.data;
-      if (!structure) return;
+      if (!structure) {
+        addLog(`Structure data not available`, 'error');
+        return;
+      }
+      addLog(`Using structure[0] for selection`, 'info');
 
-      // Parse VMD selection string (e.g., "chain A and resid 333 329 303 346 290")
-      const parts = selectionString.split(' and ');
-      const chainPart = parts.find(p => p.includes('chain'));
-      const residPart = parts.find(p => p.includes('resid'));
+      // Handle complex OR selections like "(chain A and resid ...) or (chain B and resid ...)"
+      addLog('=== PARSING VMD SELECTION STRING ===', 'info');
       
-      if (!chainPart || !residPart) return;
+      let selections = [];
       
-      const chainId = chainPart.replace('chain ', '').trim();
-      const resids = residPart.replace('resid ', '').trim().split(' ');
+      if (selectionString.includes(' or ')) {
+        // Handle OR logic - split by " or " and parse each part
+        const orParts = selectionString.split(' or ');
+        addLog(`Found OR selection with ${orParts.length} parts`, 'info');
+        
+        for (const part of orParts) {
+          const cleanPart = part.replace(/[()]/g, '').trim(); // Remove parentheses
+          addLog(`Processing OR part: "${cleanPart}"`, 'info');
+          const parsedSelection = parseSimpleSelection(cleanPart);
+          if (parsedSelection) {
+            selections.push(parsedSelection);
+          }
+        }
+      } else {
+        // Simple selection
+        const parsedSelection = parseSimpleSelection(selectionString);
+        if (parsedSelection) {
+          selections.push(parsedSelection);
+        }
+      }
       
-      // Create MolScript selection
-      const selection = Script.getStructureSelection(Q => Q.struct.generator.atomGroups({
-        'chain-test': Q.core.rel.eq([Q.struct.atomProperty.macromolecular.auth_asym_id(), chainId]),
-        'residue-test': Q.core.set.has([
-          Q.set(...resids.map(id => parseInt(id))),
-          Q.struct.atomProperty.macromolecular.auth_seq_id()
-        ])
-      }), structure);
+      if (selections.length === 0) {
+        addLog(`No valid selections parsed`, 'error');
+        return;
+      }
       
-      const loci = StructureSelection.toLociWithSourceUnits(selection);
+      // Create MolScript selections
+      addLog('=== CREATING MOLSCRIPT SELECTIONS ===', 'info');
+      const molScriptSelections = selections.map(sel => {
+        addLog(`Creating selection for chain ${sel.chainId} with ${sel.resids.length} residues`, 'info');
+        return Script.getStructureSelection(Q => Q.struct.generator.atomGroups({
+          'chain-test': Q.core.rel.eq([Q.struct.atomProperty.macromolecular.auth_asym_id(), sel.chainId]),
+          'residue-test': Q.core.set.has([
+            Q.set(...sel.resids.map(id => parseInt(id))),
+            Q.struct.atomProperty.macromolecular.auth_seq_id()
+          ])
+        }), structure);
+      });
       
-      // Apply selection
-      plugin.managers.interactivity.lociSelects.select({ loci });
-      plugin.managers.camera.focusLoci(loci);
+      // Combine all selections
+      let combinedLoci;
+      if (molScriptSelections.length === 1) {
+        combinedLoci = StructureSelection.toLociWithSourceUnits(molScriptSelections[0]);
+      } else {
+        // For multiple selections, convert each to loci and merge them
+        const allLoci = molScriptSelections.map(sel => StructureSelection.toLociWithSourceUnits(sel));
+        // Apply each selection individually since Mol* will merge overlapping selections automatically
+        allLoci.forEach(loci => {
+          plugin.managers.interactivity.lociSelects.select({ loci });
+        });
+        // Use the first loci for camera focus
+        combinedLoci = allLoci[0];
+      }
+      
+      addLog(`Selections processed`, 'success');
+      addLog(`Loci contains ${combinedLoci.elements?.length || 0} element groups`, 'info');
+      
+      // Apply selection (if single selection, apply it here)
+      addLog('=== APPLYING VISUAL SELECTION ===', 'info');
+      if (molScriptSelections.length === 1) {
+        plugin.managers.interactivity.lociSelects.select({ loci: combinedLoci });
+        addLog(`Single selection applied to 3D viewer`, 'success');
+      } else {
+        addLog(`Multiple selections already applied to 3D viewer`, 'success');
+      }
+      
+      plugin.managers.camera.focusLoci(combinedLoci);
+      addLog(`Camera focused on selected residues`, 'success');
       
     } catch (err) {
       console.error('Failed to select residues:', err);
+      addLog(`Failed to select residues: ${err}`, 'error');
     }
+  };
+
+  const parseSimpleSelection = (selectionString: string) => {
+    const parts = selectionString.split(' and ');
+    const chainPart = parts.find(p => p.includes('chain'));
+    const residPart = parts.find(p => p.includes('resid'));
+    
+    if (!chainPart || !residPart) {
+      addLog(`Invalid selection format in "${selectionString}" - missing chain or resid`, 'error');
+      return null;
+    }
+    
+    const chainId = chainPart.replace('chain ', '').trim();
+    const resids = residPart.replace('resid ', '').trim().split(' ');
+    
+    addLog(`Parsed: chain="${chainId}", residues=[${resids.join(', ')}]`, 'info');
+    
+    return { chainId, resids };
   };
 
   return (
     <div className="app">
       <div className="sidebar">
         <div className="sidebar-header">
-          <h1>PASSer-Mol*</h1>
-          <p className="subtitle">Allosteric Site Prediction with 3D Visualization</p>
+          <h1>Visualizer</h1>
+          <p className="subtitle">for pocket visualization purpose - for allofold</p>
         </div>
         
         <div className="sidebar-content">
@@ -198,7 +407,10 @@ function App() {
               type="text"
               placeholder="e.g., 5DKK"
               value={pdbId}
-              onChange={(e) => setPdbId(e.target.value.toUpperCase())}
+              onChange={(e) => {
+                addLog(`PDB ID changed to: ${e.target.value.toUpperCase()}`, 'info');
+                setPdbId(e.target.value.toUpperCase());
+              }}
               required
               disabled={loading}
             />
@@ -209,11 +421,17 @@ function App() {
             <input
               id="chain-input"
               type="text"
-              placeholder="e.g., A"
+              placeholder="Leave empty for all chains"
               value={chain}
-              onChange={(e) => setChain(e.target.value.toUpperCase())}
+              onChange={(e) => {
+                addLog(`Chain changed to: ${e.target.value.toUpperCase()}`, 'info');
+                setChain(e.target.value.toUpperCase());
+              }}
               disabled={loading}
             />
+            <small style={{ fontSize: '10px', color: 'var(--color-gray-600)', marginTop: '4px' }}>
+              Leave empty for multi-chain proteins like 5DKK
+            </small>
           </div>
           
           <div className="form-group">
@@ -221,7 +439,10 @@ function App() {
             <select 
               id="model-select"
               value={model} 
-              onChange={(e) => setModel(e.target.value)}
+              onChange={(e) => {
+                addLog(`Model/Predictor changed to: ${e.target.value}`, 'info');
+                setModel(e.target.value);
+              }}
               disabled={loading}
             >
               <option value="ensemble">PASSer Ensemble</option>
@@ -249,22 +470,16 @@ function App() {
                 <div 
                   key={rank} 
                   className={`pocket ${visiblePockets.has(rank) ? 'visible' : ''}`}
-                  data-rank={rank}
+                  onClick={() => togglePocketVisibility(rank, data.residues)}
                 >
                   <div className="pocket-header">
                     <span className="pocket-title">Pocket {rank}</span>
                     <span className="pocket-prob">{data.prob}</span>
                   </div>
                   
-                  <button 
-                    className="toggle-btn"
-                    onClick={() => togglePocketVisibility(rank, data.residues)}
-                  >
-                    {visiblePockets.has(rank) ? 'Hide' : 'Show'}
-                  </button>
-                  
                   <div className="pocket-details">
-                    <small className="residues-text">{data.residues}</small>
+                    <div className="residues-label">Residues:</div>
+                    <div className="residues-text">{data.residues}</div>
                   </div>
                 </div>
               ))}
@@ -272,7 +487,7 @@ function App() {
             
             <div className="results-note">
               <small>
-                Click "Show" to visualize pocket residues in the 3D structure. 
+                Click on any pocket to visualize residues in the 3D structure. 
                 Multiple pockets can be displayed simultaneously.
               </small>
             </div>
@@ -288,6 +503,25 @@ function App() {
             <p>Initializing Mol* viewer...</p>
           </div>
         )}
+        
+        {/* Logging Terminal */}
+        <div className="logging-terminal">
+          <div className="terminal-header">
+            <span>Terminal</span>
+            <button onClick={clearLogs} className="clear-btn">Clear</button>
+          </div>
+          <div className="terminal-content">
+            {logs.length === 0 ? (
+              <div className="terminal-empty">No logs yet...</div>
+            ) : (
+              logs.map((log, index) => (
+                <div key={index} className={`terminal-line ${log.includes('ERROR') ? 'error' : log.includes('SUCCESS') ? 'success' : 'info'}`}>
+                  {log}
+                </div>
+              ))
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );

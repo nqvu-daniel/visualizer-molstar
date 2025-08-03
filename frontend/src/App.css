@@ -198,34 +198,18 @@
 .pocket {
   background-color: var(--color-white);
   border: 1px solid var(--color-black);
-  padding: calc(var(--grid-unit) * 2);
+  padding: calc(var(--grid-unit) * 3);
   display: grid;
-  gap: calc(var(--grid-unit) * 1.5);
+  gap: calc(var(--grid-unit) * 2);
   position: relative;
   transition: none;
+  margin-bottom: calc(var(--grid-unit) * 1);
+  cursor: pointer;
 }
 
-/* Numbered System for Pockets */
-.pocket::before {
-  content: attr(data-rank);
-  position: absolute;
-  left: calc(var(--grid-unit) * -1);
-  top: calc(var(--grid-unit) * 2);
-  background-color: var(--color-black);
-  color: var(--color-white);
-  width: calc(var(--grid-unit) * 3);
-  height: calc(var(--grid-unit) * 3);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 12px;
-  font-weight: 700;
-}
+/* Removed numbered system */
 
-.pocket:hover {
-  border-width: 2px;
-  padding: calc(var(--grid-unit) * 2 - 1px);
-}
+/* Removed hover effect */
 
 .pocket.visible {
   background-color: var(--color-black);
@@ -234,6 +218,7 @@
 
 .pocket.visible .pocket-title,
 .pocket.visible .residues-text,
+.pocket.visible .residues-label,
 .pocket.visible .pocket-prob {
   color: var(--color-white);
 }
@@ -252,57 +237,47 @@
 }
 
 .pocket-title {
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
 
 .pocket-prob {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
-/* Toggle Button - Minimal */
-.toggle-btn {
-  justify-self: start;
-  background-color: transparent;
-  color: var(--color-black);
-  border: 1px solid var(--color-black);
-  padding: calc(var(--grid-unit) * 1) calc(var(--grid-unit) * 2);
+/* Removed toggle button styles */
+
+/* Pocket Details */
+.pocket-details {
+  display: grid;
+  gap: calc(var(--grid-unit) * 1);
+}
+
+.residues-label {
   font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  cursor: pointer;
-  transition: none;
-}
-
-.toggle-btn:hover {
-  background-color: var(--color-black);
-  color: var(--color-white);
-}
-
-.visible .toggle-btn {
-  background-color: var(--color-white);
-  color: var(--color-black);
-  border-color: var(--color-white);
-}
-
-.visible .toggle-btn:hover {
-  background-color: var(--color-gray-200);
+  color: var(--color-gray-700);
 }
 
 /* Residues - Monospace Grid */
 .residues-text {
   font-family: var(--font-mono);
-  font-size: 11px;
-  line-height: 1.6;
+  font-size: 12px;
+  line-height: 1.8;
   background-color: var(--color-gray-100);
-  padding: calc(var(--grid-unit) * 1.5);
+  padding: calc(var(--grid-unit) * 2);
   border: 1px solid var(--color-gray-300);
-  word-break: break-all;
+  word-break: break-word;
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+  max-height: 120px;
+  overflow-y: auto;
 }
 
 /* Results Note - Information Design */
@@ -459,6 +434,98 @@
   color: var(--color-white);
 }
 
+/* Logging Terminal */
+.logging-terminal {
+  position: absolute;
+  top: calc(var(--grid-unit) * 2);
+  left: calc(var(--grid-unit) * 2);
+  width: 400px;
+  height: 250px;
+  background-color: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(0, 0, 0, 0.3);
+  border-radius: 4px;
+  color: #000;
+  font-family: 'Courier New', monospace;
+  font-size: 12px;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  backdrop-filter: blur(5px);
+}
+
+.terminal-header {
+  background-color: rgba(0, 0, 0, 0.8);
+  padding: calc(var(--grid-unit) * 1);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.3);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 600;
+  color: #fff;
+}
+
+.clear-btn {
+  background: #333;
+  border: 1px solid #555;
+  color: #fff;
+  padding: 2px 8px;
+  font-size: 10px;
+  cursor: pointer;
+  border-radius: 2px;
+}
+
+.clear-btn:hover {
+  background: #444;
+}
+
+.terminal-content {
+  flex: 1;
+  padding: calc(var(--grid-unit) * 1);
+  overflow-y: auto;
+  background-color: transparent;
+  border-radius: 0 0 4px 4px;
+}
+
+.terminal-content::-webkit-scrollbar {
+  width: 8px;
+}
+
+.terminal-content::-webkit-scrollbar-track {
+  background: #2a2a2a;
+}
+
+.terminal-content::-webkit-scrollbar-thumb {
+  background: #555;
+  border-radius: 4px;
+}
+
+.terminal-line {
+  margin-bottom: 2px;
+  font-size: 11px;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.terminal-line.info {
+  color: #000;
+}
+
+.terminal-line.success {
+  color: #006600;
+  font-weight: 600;
+}
+
+.terminal-line.error {
+  color: #cc0000;
+  font-weight: 600;
+}
+
+.terminal-empty {
+  color: #666;
+  font-style: italic;
+}
+
 /* Print Styles */
 @media print {
   .sidebar {
@@ -470,6 +537,10 @@
   }
   
   .viewer {
+    display: none;
+  }
+  
+  .logging-terminal {
     display: none;
   }
 }
