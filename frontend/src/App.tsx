@@ -218,9 +218,24 @@ function App() {
       addLog(`Trajectory object created for structure hierarchy`, 'info');
       
       addLog('=== APPLYING VISUAL REPRESENTATION ===', 'info');
-      addLog(`Applying preset: 'default'`, 'info');
-      await plugin.builders.structure.hierarchy.applyPreset(trajectory, 'default');
-      addLog(`Default preset applied - structure now visible with standard representation`, 'success');
+      addLog(`Applying preset: 'all-models' to ensure all chains are loaded`, 'info');
+      await plugin.builders.structure.hierarchy.applyPreset(trajectory, 'all-models');
+      addLog(`All-models preset applied - all models and chains should be visible`, 'success');
+      
+      // Log what was actually created
+      const structures = plugin.managers.structure.hierarchy.current.structures;
+      addLog(`Created ${structures.length} structure(s) in hierarchy`, 'info');
+      structures.forEach((struct, index) => {
+        const structData = struct.cell.obj?.data;
+        if (structData) {
+          const chainIds = new Set();
+          structData.units.forEach(unit => {
+            const chainId = unit.model.atomicHierarchy.chains.label_asym_id.value(unit.elements[0]);
+            chainIds.add(chainId);
+          });
+          addLog(`Structure ${index}: ${structData.units.length} units, chains: [${Array.from(chainIds).join(', ')}]`, 'info');
+        }
+      });
       
       console.log('Structure loaded successfully:', pdbId);
       addLog(`Structure ${pdbId} loaded successfully`, 'success');

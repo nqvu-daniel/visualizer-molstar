@@ -44,6 +44,32 @@ cd visualizer-molstar
 ./setup.sh
 ```
 
+### Start Everything (Recommended)
+
+```bash
+./start.sh
+```
+
+This single command will:
+- Start the Flask backend on http://localhost:5527
+- Start the React frontend on http://localhost:3000
+- Install dependencies automatically
+- Handle process management
+- Show colored status messages
+- Create log files (`backend.log` and `frontend.log`)
+
+### Stop Everything
+
+```bash
+./kill.sh
+```
+
+This will cleanly stop all processes and clean up log files.
+
+### Manual Start (Alternative)
+
+If you prefer to run servers manually:
+
 3. Start the backend:
 ```bash
 cd api
@@ -151,6 +177,8 @@ visualizer-molstar/
 │   │   └── index.css     # Global styles
 │   ├── package.json      # Node dependencies
 │   └── tsconfig.json     # TypeScript config
+├── start.sh              # Start both backend and frontend
+├── kill.sh               # Stop all processes and cleanup
 ├── setup.sh              # Setup script
 └── README.md             # This file
 ```
