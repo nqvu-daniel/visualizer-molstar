@@ -1,213 +1,327 @@
 /* Import Mol* styles */
 @import 'molstar/lib/mol-plugin-ui/skin/light.scss';
 
-.app {
-  display: flex;
-  height: 100vh;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+/* Swiss Design System Variables */
+:root {
+  --grid-unit: 8px;
+  --color-black: #000000;
+  --color-white: #ffffff;
+  --color-gray-100: #f5f5f5;
+  --color-gray-200: #e5e5e5;
+  --color-gray-300: #d4d4d4;
+  --color-gray-400: #a3a3a3;
+  --color-gray-500: #737373;
+  --color-gray-600: #525252;
+  --color-gray-700: #404040;
+  --color-gray-800: #262626;
+  --color-gray-900: #171717;
+  --color-accent: #ff3333;
+  --font-sans: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --font-mono: 'Courier New', Courier, monospace;
 }
 
+/* Base Layout - Grid System */
+.app {
+  display: grid;
+  grid-template-columns: 360px 1fr;
+  height: 100vh;
+  font-family: var(--font-sans);
+  background-color: var(--color-white);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-black);
+}
+
+/* Sidebar - Clean, Minimal */
 .sidebar {
-  width: 350px;
-  padding: 20px;
-  background-color: #f8f9fa;
-  border-right: 1px solid #dee2e6;
+  background-color: var(--color-gray-100);
+  border-right: 1px solid var(--color-black);
   overflow-y: auto;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+
+/* Header - Bold Typography */
+.sidebar-header {
+  padding: calc(var(--grid-unit) * 4);
+  border-bottom: 2px solid var(--color-black);
+  background-color: var(--color-white);
 }
 
 .sidebar h1 {
-  margin: 0 0 5px 0;
+  margin: 0;
   font-size: 24px;
-  color: #333;
-  font-weight: 600;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
 }
 
 .subtitle {
-  margin: 0 0 25px 0;
-  font-size: 14px;
-  color: #666;
-  font-style: italic;
+  margin: calc(var(--grid-unit) * 1) 0 0 0;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-gray-600);
+  letter-spacing: 0.02em;
 }
 
+/* Content Area - Structured Grid */
+.sidebar-content {
+  padding: calc(var(--grid-unit) * 4);
+}
+
+/* Form - Geometric, Functional */
 .prediction-form {
-  margin-bottom: 25px;
+  display: grid;
+  gap: calc(var(--grid-unit) * 3);
+  margin-bottom: calc(var(--grid-unit) * 4);
 }
 
 .form-group {
-  margin-bottom: 15px;
+  display: grid;
+  gap: calc(var(--grid-unit) * 1);
 }
 
 .form-group label {
-  display: block;
-  margin-bottom: 5px;
+  font-size: 11px;
   font-weight: 500;
-  color: #333;
-  font-size: 14px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-gray-700);
 }
 
 .form-group input,
 .form-group select {
   width: 100%;
-  padding: 8px 12px;
-  border: 1px solid #ddd;
-  border-radius: 4px;
+  padding: calc(var(--grid-unit) * 1.5);
+  border: 1px solid var(--color-black);
+  background-color: var(--color-white);
   font-size: 14px;
-  background-color: white;
-  box-sizing: border-box;
+  font-family: var(--font-sans);
+  transition: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+}
+
+.form-group select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23000' d='M6 9L1 4h10z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right calc(var(--grid-unit) * 1.5) center;
+  padding-right: calc(var(--grid-unit) * 4);
 }
 
 .form-group input:focus,
 .form-group select:focus {
-  outline: none;
-  border-color: #007bff;
-  box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.25);
+  outline: 2px solid var(--color-black);
+  outline-offset: 0;
 }
 
 .form-group input:disabled,
 .form-group select:disabled {
-  background-color: #f8f9fa;
-  color: #6c757d;
+  background-color: var(--color-gray-200);
+  color: var(--color-gray-500);
+  border-color: var(--color-gray-400);
 }
 
+/* Button - Bold, Functional */
 .predict-btn {
   width: 100%;
-  padding: 12px;
-  background-color: #007bff;
-  color: white;
+  padding: calc(var(--grid-unit) * 2);
+  background-color: var(--color-black);
+  color: var(--color-white);
   border: none;
-  border-radius: 4px;
-  font-size: 16px;
-  font-weight: 500;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
   cursor: pointer;
-  transition: background-color 0.2s;
+  transition: none;
+  position: relative;
 }
 
 .predict-btn:hover:not(:disabled) {
-  background-color: #0056b3;
+  background-color: var(--color-accent);
+}
+
+.predict-btn:active:not(:disabled) {
+  background-color: var(--color-gray-800);
 }
 
 .predict-btn:disabled {
-  background-color: #6c757d;
+  background-color: var(--color-gray-400);
   cursor: not-allowed;
 }
 
+/* Error Message - Clear Communication */
 .error-message {
-  background-color: #f8d7da;
-  color: #721c24;
-  padding: 12px;
-  border: 1px solid #f5c6cb;
-  border-radius: 4px;
-  margin-bottom: 20px;
-  font-size: 14px;
+  padding: calc(var(--grid-unit) * 2);
+  background-color: var(--color-white);
+  border: 2px solid var(--color-accent);
+  font-size: 12px;
+  color: var(--color-accent);
+  margin-bottom: calc(var(--grid-unit) * 3);
+  position: relative;
+  font-weight: 500;
 }
 
+.error-message::before {
+  content: "ERROR";
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  margin-bottom: calc(var(--grid-unit) * 1);
+}
+
+/* Results - Hierarchical Grid */
 .results {
-  margin-top: 20px;
+  margin-top: calc(var(--grid-unit) * 4);
+  border-top: 1px solid var(--color-black);
+  padding-top: calc(var(--grid-unit) * 4);
 }
 
 .results h3 {
-  margin: 0 0 15px 0;
-  font-size: 18px;
-  color: #333;
-  font-weight: 600;
+  margin: 0 0 calc(var(--grid-unit) * 3) 0;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--color-black);
 }
 
+/* Pockets List - Structured Layout */
 .pockets-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-bottom: 15px;
+  display: grid;
+  gap: calc(var(--grid-unit) * 2);
 }
 
 .pocket {
-  background-color: white;
-  border: 2px solid #e9ecef;
-  border-radius: 6px;
-  padding: 12px;
-  transition: all 0.2s ease;
-  cursor: pointer;
+  background-color: var(--color-white);
+  border: 1px solid var(--color-black);
+  padding: calc(var(--grid-unit) * 2);
+  display: grid;
+  gap: calc(var(--grid-unit) * 1.5);
+  position: relative;
+  transition: none;
+}
+
+/* Numbered System for Pockets */
+.pocket::before {
+  content: attr(data-rank);
+  position: absolute;
+  left: calc(var(--grid-unit) * -1);
+  top: calc(var(--grid-unit) * 2);
+  background-color: var(--color-black);
+  color: var(--color-white);
+  width: calc(var(--grid-unit) * 3);
+  height: calc(var(--grid-unit) * 3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .pocket:hover {
-  border-color: #007bff;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  border-width: 2px;
+  padding: calc(var(--grid-unit) * 2 - 1px);
 }
 
 .pocket.visible {
-  border-color: #28a745;
-  background-color: #f8fff9;
+  background-color: var(--color-black);
+  color: var(--color-white);
 }
 
+.pocket.visible .pocket-title,
+.pocket.visible .residues-text,
+.pocket.visible .pocket-prob {
+  color: var(--color-white);
+}
+
+.pocket.visible .residues-text {
+  background-color: var(--color-gray-800);
+  border-color: var(--color-gray-700);
+}
+
+/* Pocket Header - Type Hierarchy */
 .pocket-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 8px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: calc(var(--grid-unit) * 2);
 }
 
 .pocket-title {
-  font-size: 16px;
-  color: #333;
+  font-size: 14px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
 }
 
 .pocket-prob {
-  font-size: 14px;
-  font-weight: 600;
-  color: #007bff;
-  background-color: #e3f2fd;
-  padding: 2px 8px;
-  border-radius: 12px;
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
+/* Toggle Button - Minimal */
 .toggle-btn {
-  background-color: #6c757d;
-  color: white;
-  border: none;
-  border-radius: 4px;
-  padding: 6px 12px;
-  font-size: 12px;
+  justify-self: start;
+  background-color: transparent;
+  color: var(--color-black);
+  border: 1px solid var(--color-black);
+  padding: calc(var(--grid-unit) * 1) calc(var(--grid-unit) * 2);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
   cursor: pointer;
-  transition: background-color 0.2s;
-  margin-bottom: 8px;
-}
-
-.visible .toggle-btn {
-  background-color: #dc3545;
+  transition: none;
 }
 
 .toggle-btn:hover {
-  opacity: 0.8;
+  background-color: var(--color-black);
+  color: var(--color-white);
 }
 
-.pocket-details {
-  margin-top: 8px;
+.visible .toggle-btn {
+  background-color: var(--color-white);
+  color: var(--color-black);
+  border-color: var(--color-white);
 }
 
+.visible .toggle-btn:hover {
+  background-color: var(--color-gray-200);
+}
+
+/* Residues - Monospace Grid */
 .residues-text {
-  font-family: 'Courier New', monospace;
-  font-size: 12px;
-  color: #666;
-  background-color: #f8f9fa;
-  padding: 4px 6px;
-  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.6;
+  background-color: var(--color-gray-100);
+  padding: calc(var(--grid-unit) * 1.5);
+  border: 1px solid var(--color-gray-300);
   word-break: break-all;
 }
 
+/* Results Note - Information Design */
 .results-note {
-  background-color: #e7f3ff;
-  padding: 10px;
-  border-radius: 4px;
-  color: #0066cc;
-  font-size: 12px;
-  line-height: 1.4;
+  margin-top: calc(var(--grid-unit) * 3);
+  padding: calc(var(--grid-unit) * 2);
+  background-color: var(--color-gray-100);
+  border-left: 3px solid var(--color-black);
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--color-gray-700);
 }
 
+/* Viewer - Minimal Frame */
 .viewer {
-  flex: 1;
+  background-color: var(--color-gray-900);
   position: relative;
-  background-color: #f5f5f5;
+  overflow: hidden;
+  border-left: 1px solid var(--color-black);
 }
 
 .molstar-container {
@@ -216,44 +330,146 @@
   left: 0;
   right: 0;
   bottom: 0;
+  width: 100%;
+  height: 100%;
 }
 
+/* Ensure Mol* plugin fills container */
+.molstar-container > * {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* Override Mol* default styles for Swiss design */
+.msp-plugin {
+  width: 100% !important;
+  height: 100% !important;
+  position: relative !important;
+  border: none !important;
+}
+
+.msp-plugin .msp-plugin-content {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* Style Mol* UI elements for Swiss design */
+.msp-plugin .msp-layout-controls {
+  background: var(--color-white) !important;
+  border: 1px solid var(--color-black) !important;
+  font-family: var(--font-sans) !important;
+}
+
+.msp-plugin .msp-viewport-controls {
+  background: rgba(255, 255, 255, 0.9) !important;
+  border: 1px solid var(--color-black) !important;
+}
+
+/* Loading State - Minimal */
 .viewer-loading {
   position: absolute;
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
   text-align: center;
-  color: #666;
+  color: var(--color-white);
 }
 
-/* Responsive design */
+.viewer-loading p {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  margin: 0;
+}
+
+.viewer-loading::before {
+  content: "";
+  display: block;
+  width: 32px;
+  height: 32px;
+  margin: 0 auto calc(var(--grid-unit) * 2);
+  border: 2px solid var(--color-gray-700);
+  border-top-color: var(--color-white);
+  animation: rotate 0.8s linear infinite;
+}
+
+@keyframes rotate {
+  to { transform: rotate(360deg); }
+}
+
+/* Responsive Grid */
 @media (max-width: 768px) {
   .app {
-    flex-direction: column;
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr 1fr;
   }
   
   .sidebar {
-    width: 100%;
-    height: auto;
-    max-height: 50vh;
+    border-right: none;
+    border-bottom: 1px solid var(--color-black);
   }
   
   .viewer {
-    height: 50vh;
+    border-left: none;
+    border-top: 1px solid var(--color-black);
   }
 }
 
-/* Mol* specific overrides */
-.msp-plugin {
-  border: none !important;
+/* Mol* Style Overrides - Minimal Interface */
+.msp-layout-controls {
+  background: var(--color-white) !important;
+  border: 1px solid var(--color-black) !important;
+  margin: calc(var(--grid-unit) * 2) !important;
+  font-family: var(--font-sans) !important;
 }
 
-.msp-layout-expanded .msp-layout-static {
-  position: relative !important;
+.msp-control-row {
+  border-bottom: 1px solid var(--color-gray-300) !important;
+  padding: calc(var(--grid-unit) * 1) !important;
 }
 
-/* Custom styling for pocket visualization */
-.pocket-rank-1 { border-left: 4px solid #ff6b6b; }
-.pocket-rank-2 { border-left: 4px solid #4ecdc4; }
-.pocket-rank-3 { border-left: 4px solid #45b7d1; }
+.msp-control-row:last-child {
+  border-bottom: none !important;
+}
+
+/* Loading Animation for Button */
+.predict-btn:disabled::after {
+  content: "";
+  position: absolute;
+  right: calc(var(--grid-unit) * 2);
+  top: 50%;
+  transform: translateY(-50%);
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--color-white);
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: rotate 0.8s linear infinite;
+}
+
+/* Focus States - Accessibility */
+*:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* Selection Colors */
+::selection {
+  background-color: var(--color-black);
+  color: var(--color-white);
+}
+
+/* Print Styles */
+@media print {
+  .sidebar {
+    background-color: var(--color-white);
+  }
+  
+  .sidebar-header {
+    border-bottom: 2px solid var(--color-black);
+  }
+  
+  .viewer {
+    display: none;
+  }
+}

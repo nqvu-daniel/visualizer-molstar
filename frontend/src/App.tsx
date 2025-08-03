@@ -1,11 +1,11 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, createRef } from 'react';
 import axios from 'axios';
+import { createPluginUI } from 'molstar/lib/mol-plugin-ui';
+import { renderReact18 } from 'molstar/lib/mol-plugin-ui/react18';
 import { PluginUIContext } from 'molstar/lib/mol-plugin-ui/context';
-import { DefaultPluginUISpec } from 'molstar/lib/mol-plugin-ui/spec';
-import { Plugin } from 'molstar/lib/mol-plugin-ui/plugin';
-import { createRoot } from 'react-dom/client';
 import { Script } from 'molstar/lib/mol-script/script';
 import { StructureSelection } from 'molstar/lib/mol-model/structure/query';
+import 'molstar/lib/mol-plugin-ui/skin/light.scss';
 import './App.css';
 
 interface PocketResult {
@@ -26,29 +26,33 @@ function App() {
   const [error, setError] = useState<string | null>(null);
   const [plugin, setPlugin] = useState<PluginUIContext | null>(null);
   const [visiblePockets, setVisiblePockets] = useState<Set<string>>(new Set());
-  const molstarRef = useRef<HTMLDivElement>(null);
+  const molstarRef = createRef<HTMLDivElement>();
 
   useEffect(() => {
-    initMolstar();
-  }, []);
+    async function init() {
+      if (!molstarRef.current) return;
 
-  const initMolstar = async () => {
-    if (!molstarRef.current) return;
+      try {
+        const molstarPlugin = await createPluginUI({
+          target: molstarRef.current,
+          render: renderReact18
+        });
 
-    try {
-      const spec = DefaultPluginUISpec();
-      const pluginContext = new PluginUIContext(spec);
-      await pluginContext.init();
-
-      const root = createRoot(molstarRef.current);
-      root.render(<Plugin plugin={pluginContext} />);
-
-      setPlugin(pluginContext);
-    } catch (err) {
-      console.error('Failed to initialize Mol*:', err);
-      setError('Failed to initialize Mol* viewer');
+        setPlugin(molstarPlugin);
+      } catch (err) {
+        console.error('Failed to initialize Mol*:', err);
+        setError('Failed to initialize Mol* viewer');
+      }
     }
-  };
+    
+    init();
+    
+    return () => {
+      if (plugin) {
+        plugin.dispose();
+      }
+    };
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -93,13 +97,18 @@ function App() {
     if (!plugin) return;
     
     try {
+      // Clear existing structures first
+      await plugin.clear();
+      
       const data = await plugin.builders.data.download({
         url: `https://files.rcsb.org/download/${pdbId}.pdb`,
         isBinary: false
-      });
+      }, { state: { isGhost: true } });
       
       const trajectory = await plugin.builders.structure.parseTrajectory(data, 'pdb');
       await plugin.builders.structure.hierarchy.applyPreset(trajectory, 'default');
+      
+      console.log('Structure loaded successfully:', pdbId);
     } catch (err) {
       console.error('Failed to load structure:', err);
       setError(`Failed to load PDB structure: ${pdbId}`);
@@ -175,10 +184,13 @@ function App() {
   return (
     <div className="app">
       <div className="sidebar">
-        <h1>PASSer-Mol*</h1>
-        <p className="subtitle">Allosteric Site Prediction with 3D Visualization</p>
+        <div className="sidebar-header">
+          <h1>PASSer-Mol*</h1>
+          <p className="subtitle">Allosteric Site Prediction with 3D Visualization</p>
+        </div>
         
-        <form onSubmit={handleSubmit} className="prediction-form">
+        <div className="sidebar-content">
+          <form onSubmit={handleSubmit} className="prediction-form">
           <div className="form-group">
             <label htmlFor="pdb-input">PDB ID:</label>
             <input
@@ -226,9 +238,7 @@ function App() {
         </form>
         
         {error && (
-          <div className="error-message">
-            <strong>Error:</strong> {error}
-          </div>
+          <div className="error-message">{error}</div>
         )}
         
         {results && !error && (
@@ -239,11 +249,10 @@ function App() {
                 <div 
                   key={rank} 
                   className={`pocket ${visiblePockets.has(rank) ? 'visible' : ''}`}
+                  data-rank={rank}
                 >
                   <div className="pocket-header">
-                    <span className="pocket-title">
-                      <strong>Pocket {rank}</strong>
-                    </span>
+                    <span className="pocket-title">Pocket {rank}</span>
                     <span className="pocket-prob">{data.prob}</span>
                   </div>
                   
@@ -269,10 +278,11 @@ function App() {
             </div>
           </div>
         )}
+        </div>
       </div>
       
       <div className="viewer">
-        <div ref={molstarRef} className="molstar-container" />
+        <div ref={molstarRef} className="molstar-container" style={{ width: '100%', height: '100%' }} />
         {!plugin && (
           <div className="viewer-loading">
             <p>Initializing Mol* viewer...</p>
