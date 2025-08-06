@@ -460,9 +460,9 @@ function App() {
               }}
               disabled={loading}
             >
-              <option value="ensemble">PASSer Ensemble</option>
-              <option value="automl">PASSer AutoML</option>
-              <option value="rank">PASSer Rank</option>
+              <option value="ensemble">Ensemble</option>
+              <option value="automl">AutoML</option>
+              <option value="rank">Rank</option>
               <option value="deepallo">DeepAllo (placeholder)</option>
               <option value="fpocket">FPocket</option>
             </select>

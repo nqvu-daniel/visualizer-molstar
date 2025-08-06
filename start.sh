@@ -90,5 +90,18 @@ echo -e "${BLUE}🔧 Backend:  http://localhost:5527${NC}"
 echo -e "${YELLOW}📝 Logs: backend.log and frontend.log${NC}"
 echo -e "${YELLOW}🛑 Press Ctrl+C to stop both servers${NC}"
 
+# Wait a moment for frontend to fully start, then open browser
+sleep 5
+echo -e "${BLUE}🌐 Opening browser...${NC}"
+if command -v open >/dev/null 2>&1; then
+    open http://localhost:3000
+elif command -v xdg-open >/dev/null 2>&1; then
+    xdg-open http://localhost:3000
+elif command -v start >/dev/null 2>&1; then
+    start http://localhost:3000
+else
+    echo -e "${YELLOW}⚠️  Could not automatically open browser. Please navigate to http://localhost:3000${NC}"
+fi
+
 # Wait for processes to finish or be interrupted
 wait
