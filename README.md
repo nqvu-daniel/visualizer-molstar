@@ -1,111 +1,106 @@
-# PASSer-Mol* - Allosteric Site Prediction with 3D Visualization
+# AlloViz Framework - Unified Allosteric Site Prediction & Visualization Platform
 
-A modular architecture for allosteric site prediction that integrates PASSer API with Mol* 3D visualization. Built with Flask backend and React frontend.
+A modular, extensible framework for integrating multiple allosteric site prediction models with real-time 3D molecular visualization. Designed as a plug-and-play system for researchers to easily integrate and compare different prediction algorithms including DeepAllo, PASSer, FPocket, and custom models.
 
-## Features
+## 🎯 Purpose
 
-- **PASSer API Compatibility**: 100% compatible with existing PASSer API
-- **Multiple Predictors**: Support for PASSer (ensemble, automl, rank), DeepAllo (placeholder), and FPocket
-- **3D Visualization**: Interactive Mol* viewer for protein structure visualization
-- **Pocket Toggle**: Show/hide individual predicted pockets similar to PASSer web interface
-- **Real-time Selection**: Click pockets to highlight corresponding residues in 3D structure
+This framework provides a unified platform for:
+- **Model Integration**: Seamlessly plug in various allosteric site prediction models
+- **Comparative Analysis**: Run multiple predictors on the same protein structure
+- **Visual Exploration**: Interactive 3D visualization of predicted allosteric sites
+- **Research Acceleration**: Standardized API for quick model deployment and testing
 
-## Architecture
+## 🧬 Supported Models
+
+### Currently Integrated
+- **PASSer** (Tian et al., 2023) - Fast ensemble-based prediction via API
+  - Ensemble model
+  - AutoML variant
+  - Ranking model
+- **FPocket** - Cavity detection algorithm (requires installation, see setup below)
+
+### Ready for Integration
+- **DeepAllo** - Deep learning-based predictor (implementation pending)
+- **PMHT** (research_papers/) - Protein dynamics & machine learning approach
+- **PASSer 2.0** - Enhanced version with improved accuracy
+- **Custom Models** - Easy adapter system for new algorithms
+
+## 🏗️ Architecture
 
 ```
-Frontend (React + Mol*)
-    ↓
-Flask Gateway API (PASSer-compatible)
-    ↓
-Predictor Adapters
-    ├── PASSer (via API)
-    ├── DeepAllo (placeholder)
-    └── FPocket (local)
+┌─────────────────────────────────────────────┐
+│         Web Interface (React + Mol*)         │
+│    Interactive 3D Visualization & Controls   │
+└─────────────────────────────────────────────┘
+                        ↓
+┌─────────────────────────────────────────────┐
+│         Gateway API (Flask)                  │
+│    Unified Interface for All Predictors      │
+└─────────────────────────────────────────────┘
+                        ↓
+┌─────────────────────────────────────────────┐
+│           Predictor Adapter Layer            │
+├──────────────┬──────────────┬───────────────┤
+│   PASSer     │   DeepAllo   │   FPocket     │
+│   Adapter    │   Adapter    │   Adapter     │
+├──────────────┼──────────────┼───────────────┤
+│ External API │ Local Model  │ Local Binary  │
+└──────────────┴──────────────┴───────────────┘
 ```
 
-## Quick Start
+## 🚀 Quick Start
 
 ### Prerequisites
-
 - Python 3.8+
 - Node.js 16+
 - npm or yarn
+- (Optional) Conda for FPocket installation
 
 ### Installation
 
-1. Clone the repository:
 ```bash
+# Clone and setup
 git clone <repository-url>
 cd visualizer-molstar
-```
-
-2. Run setup script:
-```bash
 ./setup.sh
-```
 
-### Start Everything (Recommended)
+# Optional: Install FPocket for cavity detection
+conda install -c conda-forge fpocket
+# or with mamba
+mamba install -c conda-forge fpocket
 
-```bash
+# Start everything
 ./start.sh
 ```
 
-This single command will:
-- Start the Flask backend on http://localhost:5527
-- Start the React frontend on http://localhost:3000
-- Install dependencies automatically
-- Handle process management
-- Show colored status messages
-- Create log files (`backend.log` and `frontend.log`)
+The framework will be available at:
+- **Frontend**: http://localhost:3000 (Interactive UI)
+- **API**: http://localhost:5527 (Direct API access)
 
-### Stop Everything
+### Stop Services
 
 ```bash
 ./kill.sh
 ```
 
-This will cleanly stop all processes and clean up log files.
+## 💻 API Reference
 
-### Manual Start (Alternative)
+### Unified Prediction Endpoint
 
-If you prefer to run servers manually:
-
-3. Start the backend:
-```bash
-cd api
-python gateway.py
-```
-
-4. Start the frontend (in a new terminal):
-```bash
-cd frontend
-npm start
-```
-
-5. Open http://localhost:3000 in your browser
-
-## API Usage
-
-The gateway API mirrors PASSer's API exactly:
-
-### Endpoint
 ```
 POST /api
 ```
 
-### Parameters
-- `pdb`: PDB ID (case insensitive)
-- `chain`: Chain ID (optional, default all chains)
-- `model`: Model name (optional):
-  - `ensemble` → PASSer ensemble (default)
-  - `automl` → PASSer automl
-  - `rank` → PASSer rank
-  - `deepallo` → DeepAllo predictor (placeholder)
-  - `fpocket` → FPocket predictor
-- `format`: Result format (optional): `json` (default) or `zip`
-- `pdbFile`: User uploaded PDB file
+#### Parameters
+| Parameter | Type | Description | Example |
+|-----------|------|-------------|---------|
+| `pdb` | string | PDB ID (case insensitive) | `"5DKK"` |
+| `chain` | string | Chain ID (optional) | `"A"` |
+| `model` | string | Predictor model | `"ensemble"`, `"deepallo"`, `"fpocket"` |
+| `format` | string | Output format | `"json"` or `"zip"` |
+| `pdbFile` | file | Custom PDB file upload | `structure.pdb` |
 
-### Response Format
+#### Response Format
 ```json
 {
     "1": {
@@ -115,164 +110,191 @@ POST /api
     "2": {
         "prob": "20.22%",
         "residues": "chain A and resid 270 321 352 269 250"
-    },
-    "3": {
-        "prob": "16.83%",
-        "residues": "chain A and resid 302 298 297 313 369"
     }
 }
 ```
 
-## Examples
+### Example Usage
 
-### Python
+#### Python
 ```python
 import requests
 
-url = 'http://localhost:5000/api'
+# Using PASSer
+response = requests.post('http://localhost:5527/api', 
+                        data={'pdb': '5DKK', 'model': 'ensemble'})
 
-# Use PASSer
-data = {"pdb": "5DKK", "chain": "A"}
-results = requests.post(url, data=data)
+# Using DeepAllo (when implemented)
+response = requests.post('http://localhost:5527/api',
+                        data={'pdb': '5DKK', 'model': 'deepallo'})
 
-# Use DeepAllo (placeholder)
-data = {"pdb": "5DKK", "chain": "A", "model": "deepallo"}
-results = requests.post(url, data=data)
+# Upload custom structure
+with open('my_protein.pdb', 'rb') as f:
+    response = requests.post('http://localhost:5527/api',
+                            files={'pdbFile': f},
+                            data={'model': 'fpocket'})
 ```
 
-### Terminal
+#### Command Line
 ```bash
-# PASSer ensemble (default)
-curl -X POST -d pdb=5dkk -d chain=A http://localhost:5000/api
+# PASSer prediction
+curl -X POST -d pdb=5dkk -d model=ensemble http://localhost:5527/api
 
-# DeepAllo
-curl -X POST -d pdb=5dkk -d chain=A -d model=deepallo http://localhost:5000/api
-
-# Upload custom file with FPocket
-curl -X POST \
-  -F pdbFile=@my_structure.pdb \
-  -F model=fpocket \
-  http://localhost:5000/api
+# FPocket with custom file
+curl -X POST -F pdbFile=@structure.pdb -F model=fpocket http://localhost:5527/api
 ```
 
-## Project Structure
+## 🔧 Adding New Prediction Models
 
-```
-visualizer-molstar/
-├── api/                    # Flask backend
-│   ├── gateway.py         # Main API gateway
-│   ├── requirements.txt   # Python dependencies
-│   └── predictors/        # Predictor adapters
-│       ├── __init__.py
-│       ├── base.py       # Base predictor class
-│       ├── deepallo.py   # DeepAllo adapter (placeholder)
-│       └── fpocket.py    # FPocket adapter
-├── frontend/              # React frontend
-│   ├── public/
-│   │   └── index.html
-│   ├── src/
-│   │   ├── App.tsx       # Main React component
-│   │   ├── App.css       # Styling
-│   │   ├── index.tsx     # React entry point
-│   │   └── index.css     # Global styles
-│   ├── package.json      # Node dependencies
-│   └── tsconfig.json     # TypeScript config
-├── start.sh              # Start both backend and frontend
-├── kill.sh               # Stop all processes and cleanup
-├── setup.sh              # Setup script
-└── README.md             # This file
-```
+### Step 1: Create Predictor Adapter
 
-## Features Details
+Create a new file `api/predictors/your_model.py`:
 
-### PASSer Integration
-- Forwards requests to actual PASSer API at https://passer.smu.edu/api
-- Maintains full compatibility with existing PASSer workflows
-- Supports all PASSer models (ensemble, automl, rank)
-
-### Mol* Visualization
-- Interactive 3D protein structure viewer
-- Automatic PDB structure loading
-- Residue selection and highlighting
-- Camera focus on selected pockets
-
-### Pocket Visibility Toggle
-- Individual pocket show/hide controls
-- Multiple pockets can be displayed simultaneously
-- Visual indicators for active selections
-- Matches PASSer web interface functionality
-
-### Predictor Support
-- **PASSer**: Production-ready via API forwarding
-- **DeepAllo**: Placeholder implementation (returns error as requested)
-- **FPocket**: Local execution with dummy fallback
-
-## Development
-
-### Adding New Predictors
-
-1. Create new predictor class in `api/predictors/`:
 ```python
 from .base import BasePredictor
+import your_model_library
 
-class MyPredictor(BasePredictor):
+class YourModelPredictor(BasePredictor):
+    def __init__(self):
+        super().__init__()
+        # Initialize your model here
+        self.model = your_model_library.load_model()
+    
     def predict(self, pdb_data, chain=None):
-        # Implementation here
-        return {
-            'pockets': [
-                {
-                    'probability': 0.85,
-                    'residues': 'chain A and resid 100 101 102'
-                }
-            ]
-        }
+        """
+        Args:
+            pdb_data: String containing PDB file content
+            chain: Optional chain identifier
+        
+        Returns:
+            Dictionary with pocket predictions
+        """
+        # Your prediction logic here
+        predictions = self.model.predict(pdb_data)
+        
+        # Format results
+        pockets = []
+        for pocket in predictions:
+            pockets.append({
+                'probability': pocket.score,
+                'residues': self.format_residues(pocket.residues)
+            })
+        
+        return {'pockets': pockets}
+    
+    def format_residues(self, residue_list):
+        """Convert to Mol* selection format"""
+        return f"chain A and resid {' '.join(map(str, residue_list))}"
 ```
 
-2. Add to predictor mapping in `gateway.py`:
+### Step 2: Register in Gateway
+
+Add to `api/gateway.py`:
+
 ```python
+from predictors.your_model import YourModelPredictor
+
 PREDICTORS = {
-    # existing predictors...
-    'mypredictor': MyPredictor()
+    # ... existing predictors
+    'yourmodel': YourModelPredictor()
 }
 ```
 
-3. Add option to frontend dropdown in `App.tsx`
+### Step 3: Add to Frontend (Optional)
 
-### Customizing Visualization
+Update the model dropdown in `frontend/src/App.tsx`:
 
-Mol* styling can be customized in `frontend/src/App.css`. The application uses Mol*'s light theme by default.
+```typescript
+<option value="yourmodel">Your Model Name</option>
+```
 
-## Dependencies
+## 📊 Model Comparison
 
-### Backend (Python)
-- Flask 3.0.0 - Web framework
-- requests 2.31.0 - HTTP client for PASSer API
-- flask-cors 4.0.0 - Cross-origin resource sharing
+| Model | Method | Speed | Accuracy | Requirements |
+|-------|--------|-------|----------|--------------|
+| PASSer Ensemble | ML Ensemble | Fast | High | API access |
+| PASSer AutoML | AutoML | Fast | Medium | API access |
+| DeepAllo | Deep Learning | Medium | High | GPU recommended |
+| FPocket | Geometry | Very Fast | Medium | None |
+| Custom | Varies | Varies | Varies | User-defined |
 
-### Frontend (Node.js)
-- React 18.2.0 - UI framework
-- molstar 4.1.0 - 3D molecular viewer
-- axios 1.6.0 - HTTP client
-- TypeScript 4.9.0 - Type checking
+## 🗂️ Project Structure
 
-## License
+```
+visualizer-molstar/
+├── api/                      # Backend server
+│   ├── gateway.py           # Main API gateway & router
+│   ├── requirements.txt     # Python dependencies
+│   ├── README.md           # Backend documentation
+│   └── predictors/          # Model adapter plugins
+│       ├── base.py         # Base predictor interface
+│       ├── passer.py       # PASSer API adapter
+│       ├── deepallo.py     # DeepAllo adapter (template)
+│       └── fpocket.py      # FPocket local adapter
+├── frontend/                # React web interface
+│   ├── src/
+│   │   ├── App.tsx        # Main application component
+│   │   └── components/    # UI components
+│   ├── package.json       # Node dependencies
+│   └── README.md          # Frontend documentation
+├── research_papers/         # Reference papers for models
+│   ├── DeepAllo.pdf
+│   ├── PASSer*.pdf
+│   └── PMHT*.pdf
+├── scripts/                 # Utility scripts
+│   ├── start.sh           # Launch all services
+│   ├── kill.sh            # Stop all services
+│   └── setup.sh           # Initial setup
+└── README.md               # This file
+```
 
-[Add your license here]
+## 🔬 Research Applications
 
-## Contributing
+This framework is designed for:
 
-[Add contributing guidelines here]
+1. **Algorithm Development**: Test new prediction methods against established baselines
+2. **Comparative Studies**: Evaluate multiple predictors on the same dataset
+3. **Drug Discovery**: Identify potential allosteric drug binding sites
+4. **Structure-Function Studies**: Explore relationships between structure and allostery
+5. **Educational Tools**: Teach concepts of protein allostery and prediction methods
 
-## Citation
+## 📚 Citations
 
-If you use PASSer-Mol* in your research, please cite:
+When using this framework in research, please cite the relevant prediction methods:
 
-- PASSer: Tian, H., Xiao, S., Jiang, X., & Tao, P. (2023). PASSer: fast and accurate prediction of protein allosteric sites. Nucleic acids research, 51(W1), W427-W431.
-- Mol*: Sehnal, D., et al. (2021). Mol* Viewer: modern web app for 3D visualization and analysis of large biomolecular structures. Nucleic acids research, 49(W1), W431-W437.
+- **PASSer**: Tian, H., et al. (2023). PASSer: fast and accurate prediction of protein allosteric sites. *Nucleic Acids Research*, 51(W1), W427-W431.
+- **DeepAllo**: [Citation pending implementation]
+- **FPocket**: Le Guilloux, V., et al. (2009). Fpocket: An open source platform for ligand pocket detection. *BMC Bioinformatics*, 10(1), 168.
+- **Mol* Viewer**: Sehnal, D., et al. (2021). Mol* Viewer: modern web app for 3D visualization and analysis of large biomolecular structures. *Nucleic Acids Research*, 49(W1), W431-W437.
 
-## Support
+## 🤝 Contributing
 
-For issues and questions:
-1. Check existing issues on GitHub
-2. Create a new issue with detailed description
-3. Include error messages and steps to reproduce
+We welcome contributions! To add a new predictor:
+
+1. Fork the repository
+2. Create a feature branch (`git checkout -b add-new-predictor`)
+3. Implement your predictor adapter following the template
+4. Add tests and documentation
+5. Submit a pull request
+
+## 📄 License
+
+[Specify your license here]
+
+## 💬 Support
+
+- **Issues**: Report bugs via GitHub Issues
+- **Discussions**: Use GitHub Discussions for questions and ideas
+- **Documentation**: Check individual README files in `/api` and `/frontend` for detailed guides
+
+## 🚦 Status
+
+- ✅ PASSer integration (fully functional)
+- ✅ FPocket integration (fully functional - installed via conda)
+- 🚧 DeepAllo integration (in progress)
+- 📋 PMHT integration (planned)
+- 📋 PASSer 2.0 integration (planned)
+
+---
+
+**Note**: This framework is actively maintained and designed for extensibility. We encourage researchers to contribute their prediction models to create a comprehensive allosteric site prediction platform.

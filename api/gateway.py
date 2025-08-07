@@ -72,7 +72,11 @@ def run_local_predictor(predictor, pdb, chain, pdb_file, format_type):
             pdb_data = fetch_pdb(pdb)
         
         # Run prediction
-        results = predictor.predict(pdb_data, chain)
+        # Pass PDB ID for better file naming if available
+        if hasattr(predictor, 'predict') and 'pdb_id' in predictor.predict.__code__.co_varnames:
+            results = predictor.predict(pdb_data, chain, pdb_id=pdb if not pdb_file else None)
+        else:
+            results = predictor.predict(pdb_data, chain)
         
         # Format results to match PASSer output
         formatted_results = {}

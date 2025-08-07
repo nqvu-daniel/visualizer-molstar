@@ -222,18 +222,51 @@ function App() {
       await plugin.builders.structure.hierarchy.applyPreset(trajectory, 'all-models');
       addLog(`All-models preset applied - all models and chains should be visible`, 'success');
       
-      // Log what was actually created
+      // Log what was actually created and available chain/residue info
       const structures = plugin.managers.structure.hierarchy.current.structures;
       addLog(`Created ${structures.length} structure(s) in hierarchy`, 'info');
       structures.forEach((struct, index) => {
         const structData = struct.cell.obj?.data;
         if (structData) {
-          const chainIds = new Set();
+          const labelChains = new Set();
+          const authChains = new Set();
+          const residueRanges = new Map();
+          
           structData.units.forEach(unit => {
-            const chainId = unit.model.atomicHierarchy.chains.label_asym_id.value(unit.elements[0]);
-            chainIds.add(chainId);
+            // Get both label and auth chain IDs
+            const labelChain = unit.model.atomicHierarchy.chains.label_asym_id.value(unit.elements[0]);
+            const authChain = unit.model.atomicHierarchy.chains.auth_asym_id.value(unit.elements[0]);
+            
+            // Only add valid chain IDs (not empty or containing header text)
+            if (labelChain && labelChain.length <= 4 && !labelChain.includes('HEADER')) {
+              labelChains.add(labelChain);
+            }
+            if (authChain && authChain.length <= 4 && !authChain.includes('HEADER')) {
+              authChains.add(authChain);
+            }
+            
+            // Get residue range for this unit (only if it has valid chain)
+            if (labelChain && labelChain.length <= 4 && !labelChain.includes('HEADER')) {
+              const residues = [];
+              for (let i = 0; i < Math.min(10, unit.elements.length); i++) { // Sample first 10 residues
+                const labelSeq = unit.model.atomicHierarchy.residues.label_seq_id.value(unit.elements[i]);
+                const authSeq = unit.model.atomicHierarchy.residues.auth_seq_id.value(unit.elements[i]);
+                if (labelSeq !== undefined && authSeq !== undefined) {
+                  residues.push(`${labelSeq}(${authSeq})`);
+                }
+              }
+              if (residues.length > 0) {
+                residueRanges.set(labelChain, residues);
+              }
+            }
           });
-          addLog(`Structure ${index}: ${structData.units.length} units, chains: [${Array.from(chainIds).join(', ')}]`, 'info');
+          
+          addLog(`Structure ${index}: ${structData.units.length} units`, 'info');
+          addLog(`  Label chains: [${Array.from(labelChains).join(', ')}]`, 'info');
+          addLog(`  Auth chains: [${Array.from(authChains).join(', ')}]`, 'info');
+          Array.from(residueRanges.entries()).forEach(([chain, residues]) => {
+            addLog(`  Chain ${chain} sample residues: ${residues.slice(0, 5).join(', ')}...`, 'info');
+          });
         }
       });
       
@@ -342,44 +375,105 @@ function App() {
       addLog('=== CREATING MOLSCRIPT SELECTIONS ===', 'info');
       const molScriptSelections = selections.map(sel => {
         addLog(`Creating selection for chain ${sel.chainId} with ${sel.resids.length} residues`, 'info');
-        return Script.getStructureSelection(Q => Q.struct.generator.atomGroups({
-          'chain-test': Q.core.rel.eq([Q.struct.atomProperty.macromolecular.auth_asym_id(), sel.chainId]),
-          'residue-test': Q.core.set.has([
-            Q.set(...sel.resids.map(id => parseInt(id))),
-            Q.struct.atomProperty.macromolecular.auth_seq_id()
-          ])
-        }), structure);
+        
+        // Try different combinations and use the one that finds residues
+        const combinations = [
+          { chainType: 'label_asym_id', residueType: 'label_seq_id' },
+          { chainType: 'label_asym_id', residueType: 'auth_seq_id' },
+          { chainType: 'auth_asym_id', residueType: 'label_seq_id' },
+          { chainType: 'auth_asym_id', residueType: 'auth_seq_id' }
+        ];
+        
+        for (const combo of combinations) {
+          const selection = Script.getStructureSelection(Q => {
+            // Build chain test based on type
+            const chainTest = combo.chainType === 'label_asym_id' 
+              ? Q.core.rel.eq([Q.struct.atomProperty.macromolecular.label_asym_id(), sel.chainId])
+              : Q.core.rel.eq([Q.struct.atomProperty.macromolecular.auth_asym_id(), sel.chainId]);
+            
+            // Build residue test based on type
+            const residueTest = combo.residueType === 'label_seq_id'
+              ? Q.core.set.has([
+                  Q.set(...sel.resids.map(id => parseInt(id))),
+                  Q.struct.atomProperty.macromolecular.label_seq_id()
+                ])
+              : Q.core.set.has([
+                  Q.set(...sel.resids.map(id => parseInt(id))),
+                  Q.struct.atomProperty.macromolecular.auth_seq_id()
+                ]);
+            
+            return Q.struct.generator.atomGroups({
+              'chain-test': chainTest,
+              'residue-test': residueTest
+            });
+          }, structure);
+          
+          const loci = StructureSelection.toLociWithSourceUnits(selection);
+          if (loci.elements && loci.elements.length > 0) {
+            addLog(`Found ${loci.elements.length} elements using ${combo.chainType}/${combo.residueType}`, 'success');
+            return selection;
+          }
+        }
+        
+        addLog(`No residues found for chain ${sel.chainId} with any naming scheme`, 'error');
+        // Return empty selection as fallback
+        return Script.getStructureSelection(Q => Q.struct.generator.empty(), structure);
       });
       
-      // Combine all selections
-      let combinedLoci;
-      if (molScriptSelections.length === 1) {
-        combinedLoci = StructureSelection.toLociWithSourceUnits(molScriptSelections[0]);
-      } else {
-        // For multiple selections, convert each to loci and merge them
-        const allLoci = molScriptSelections.map(sel => StructureSelection.toLociWithSourceUnits(sel));
-        // Apply each selection individually since Mol* will merge overlapping selections automatically
-        allLoci.forEach(loci => {
-          plugin.managers.interactivity.lociSelects.select({ loci });
-        });
-        // Use the first loci for camera focus
-        combinedLoci = allLoci[0];
+      // Filter out empty selections
+      const validSelections = molScriptSelections.filter(sel => {
+        const loci = StructureSelection.toLociWithSourceUnits(sel);
+        return loci.elements && loci.elements.length > 0;
+      });
+      
+      if (validSelections.length === 0) {
+        addLog(`No valid residues found for selection`, 'error');
+        return;
       }
       
-      addLog(`Selections processed`, 'success');
-      addLog(`Loci contains ${combinedLoci.elements?.length || 0} element groups`, 'info');
+      addLog(`Found ${validSelections.length} valid selections out of ${molScriptSelections.length}`, 'info');
+      
+      // Combine all valid selections
+      let combinedLoci;
+      if (validSelections.length === 1) {
+        combinedLoci = StructureSelection.toLociWithSourceUnits(validSelections[0]);
+      } else {
+        // For multiple selections, convert each to loci and apply them
+        const allLoci = validSelections.map(sel => StructureSelection.toLociWithSourceUnits(sel));
+        allLoci.forEach((loci, index) => {
+          addLog(`Applying selection ${index + 1}: ${loci.elements?.length || 0} elements`, 'info');
+          plugin.managers.interactivity.lociSelects.select({ loci });
+        });
+        // Use the first non-empty loci for camera focus
+        combinedLoci = allLoci.find(loci => loci.elements && loci.elements.length > 0) || allLoci[0];
+      }
+      
+      addLog(`Combined loci contains ${combinedLoci.elements?.length || 0} element groups`, 'info');
       
       // Apply selection (if single selection, apply it here)
       addLog('=== APPLYING VISUAL SELECTION ===', 'info');
-      if (molScriptSelections.length === 1) {
+      if (validSelections.length === 1) {
         plugin.managers.interactivity.lociSelects.select({ loci: combinedLoci });
         addLog(`Single selection applied to 3D viewer`, 'success');
       } else {
         addLog(`Multiple selections already applied to 3D viewer`, 'success');
       }
       
-      plugin.managers.camera.focusLoci(combinedLoci);
-      addLog(`Camera focused on selected residues`, 'success');
+      // Focus camera with better error handling
+      try {
+        if (combinedLoci.elements && combinedLoci.elements.length > 0) {
+          addLog(`Focusing camera on ${combinedLoci.elements.length} element groups`, 'info');
+          plugin.managers.camera.focusLoci(combinedLoci);
+          addLog(`Camera focused successfully`, 'success');
+        } else {
+          addLog(`No elements to focus camera on`, 'error');
+        }
+      } catch (cameraError) {
+        addLog(`Camera focus failed: ${cameraError}`, 'error');
+        // Try to at least reset to a decent view
+        plugin.managers.camera.reset();
+        addLog(`Camera reset to default view`, 'info');
+      }
       
     } catch (err) {
       console.error('Failed to select residues:', err);
@@ -397,7 +491,10 @@ function App() {
       return null;
     }
     
-    const chainId = chainPart.replace('chain ', '').trim();
+    // Clean up chain ID - remove parentheses and extra whitespace
+    let chainId = chainPart.replace('chain ', '').trim();
+    chainId = chainId.replace(/[()]/g, '').trim(); // Remove parentheses
+    
     const resids = residPart.replace('resid ', '').trim().split(' ');
     
     addLog(`Parsed: chain="${chainId}", residues=[${resids.join(', ')}]`, 'info');
