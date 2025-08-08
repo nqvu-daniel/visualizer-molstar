@@ -1,0 +1,4 @@
+/* Terminal styles inherit from main App.css - no overrides needed */
+.logging-terminal {
+  /* All styles defined in App.css */
+}

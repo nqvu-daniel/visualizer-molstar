@@ -62,12 +62,18 @@ fi
 # Fallback: Kill by process name/pattern
 echo -e "${BLUE}🔍 Searching for remaining processes...${NC}"
 
-# Kill Flask processes
+# Kill Flask processes (both flask run and python gateway.py)
 FLASK_PIDS=$(pgrep -f "flask run")
+GATEWAY_PIDS=$(pgrep -f "python.*gateway\.py")
 if [ ! -z "$FLASK_PIDS" ]; then
     echo -e "${YELLOW}🔥 Found Flask processes: $FLASK_PIDS${NC}"
     echo $FLASK_PIDS | xargs kill 2>/dev/null
     echo -e "${GREEN}✅ Flask processes stopped${NC}"
+fi
+if [ ! -z "$GATEWAY_PIDS" ]; then
+    echo -e "${YELLOW}🔥 Found Gateway processes: $GATEWAY_PIDS${NC}"
+    echo $GATEWAY_PIDS | xargs kill 2>/dev/null
+    echo -e "${GREEN}✅ Gateway processes stopped${NC}"
 fi
 
 # Kill React processes
@@ -100,10 +106,10 @@ fi
 echo -e "${GREEN}🎉 All processes stopped and cleaned up!${NC}"
 
 # Check if any processes are still running
-REMAINING=$(pgrep -f "(flask run|react-scripts start|npm start)" | wc -l)
+REMAINING=$(pgrep -f "(flask run|python.*gateway\.py|react-scripts start|npm start)" | wc -l)
 if [ $REMAINING -gt 0 ]; then
     echo -e "${RED}⚠️  Warning: $REMAINING related processes may still be running${NC}"
-    echo -e "${YELLOW}💡 You can check with: ps aux | grep -E '(flask|react-scripts|npm)'${NC}"
+    echo -e "${YELLOW}💡 You can check with: ps aux | grep -E '(flask|gateway|react-scripts|npm)'${NC}"
 else
     echo -e "${GREEN}✨ All clear! No related processes found.${NC}"
 fi
