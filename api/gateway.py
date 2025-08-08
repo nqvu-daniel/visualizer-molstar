@@ -1,127 +1,98 @@
-from flask import Flask, request, jsonify, send_file
+"""
+Refactored Flask gateway using the new service layer architecture.
+"""
+
+from flask import Flask, request
 from flask_cors import CORS
-import requests
-from predictors import DeepAlloPredictor, FPocketPredictor
-import json
-import tempfile
-import zipfile
-import os
 
+from config import app_config
+from services import PredictionService, ResponseFormatterService
+from exceptions import ProteinPredictionError, ValidationError
+
+
+# Initialize Flask app
 app = Flask(__name__)
-CORS(app)
+CORS(app, origins=app_config.CORS_ORIGINS)
 
-# Map model names to predictors
-PREDICTORS = {
-    'ensemble': 'passer',
-    'automl': 'passer', 
-    'rank': 'passer',
-    'deepallo': DeepAlloPredictor(),
-    'fpocket': FPocketPredictor()
-}
+# Initialize services
+prediction_service = PredictionService()
+formatter_service = ResponseFormatterService()
+
 
 @app.route('/api', methods=['POST'])
 def predict():
-    # Get parameters matching PASSer API
-    pdb = request.form.get('pdb', '').upper()
-    chain = request.form.get('chain', '')
-    model = request.form.get('model', 'ensemble')
-    format_type = request.form.get('format', 'json')
-    pdb_file = request.files.get('pdbFile')
+    """
+    Main prediction endpoint using the refactored service layer.
     
-    # Route to appropriate predictor
-    predictor = PREDICTORS.get(model)
-    
-    if predictor == 'passer':
-        # Forward to actual PASSer API
-        return forward_to_passer(request)
-    elif predictor:
-        # Use local predictor
-        return run_local_predictor(predictor, pdb, chain, pdb_file, format_type)
-    else:
-        return jsonify({"error": "Unknown model"}), 400
-
-def forward_to_passer(request):
-    """Forward request to actual PASSer API"""
-    files = {}
-    data = {}
-    
-    # Reconstruct the request
-    for key in request.form:
-        data[key] = request.form[key]
-    
-    if 'pdbFile' in request.files:
-        files['pdbFile'] = request.files['pdbFile']
-    
-    # Forward to PASSer
-    response = requests.post('https://passer.smu.edu/api', 
-                           data=data, 
-                           files=files)
-    
-    # Return PASSer's response
-    return response.content, response.status_code, response.headers.items()
-
-def run_local_predictor(predictor, pdb, chain, pdb_file, format_type):
-    """Run local predictor and format response like PASSer"""
-    
+    Handles both PASSer API forwarding and local predictor execution
+    with proper error handling and response formatting.
+    """
     try:
-        # Get PDB data
-        if pdb_file:
-            pdb_data = pdb_file.read()
-        else:
-            # Fetch from RCSB
-            pdb_data = fetch_pdb(pdb)
+        # Use the prediction service to handle the request
+        response = prediction_service.predict(request)
+        return response
         
-        # Run prediction
-        # Pass PDB ID for better file naming if available
-        if hasattr(predictor, 'predict') and 'pdb_id' in predictor.predict.__code__.co_varnames:
-            results = predictor.predict(pdb_data, chain, pdb_id=pdb if not pdb_file else None)
-        else:
-            results = predictor.predict(pdb_data, chain)
+    except ValidationError as e:
+        # Handle validation errors (400 Bad Request)
+        return formatter_service.format_error_response(e, 400)
         
-        # Format results to match PASSer output
-        formatted_results = {}
-        for i, pocket in enumerate(results['pockets'][:3], 1):
-            formatted_results[str(i)] = {
-                "prob": f"{pocket['probability']*100:.2f}%",
-                "residues": pocket['residues']
-            }
+    except ProteinPredictionError as e:
+        # Handle prediction-specific errors (400 Bad Request)
+        return formatter_service.format_error_response(e, 400)
         
-        if format_type == 'json':
-            return jsonify(formatted_results)
-        else:
-            # Create zip file like PASSer
-            return create_zip_response(pdb, formatted_results)
-            
     except Exception as e:
-        # Handle predictor errors (e.g., DeepAllo placeholder)
-        return jsonify({"error": str(e)}), 400
+        # Handle unexpected errors (500 Internal Server Error)
+        error_response = {
+            "error": f"Internal server error: {str(e)}",
+            "error_type": "InternalServerError"
+        }
+        return formatter_service.format_error_response(e, 500)
 
-def fetch_pdb(pdb_id):
-    """Fetch PDB from RCSB"""
-    url = f"https://files.rcsb.org/download/{pdb_id}.pdb"
-    response = requests.get(url)
-    return response.content
 
-def create_zip_response(pdb_id, results):
-    """Create zip file response similar to PASSer"""
-    temp_dir = tempfile.mkdtemp()
-    zip_path = os.path.join(temp_dir, f"{pdb_id}_results.zip")
+@app.route('/health', methods=['GET'])
+def health_check():
+    """Simple health check endpoint."""
+    return {
+        "status": "healthy",
+        "service": "protein-prediction-api",
+        "version": "2.0.0-refactored"
+    }
+
+
+@app.route('/predictors', methods=['GET'])
+def list_predictors():
+    """List available prediction models."""
+    from config import predictor_config
     
-    with zipfile.ZipFile(zip_path, 'w') as zf:
-        # Add results JSON
-        results_json = json.dumps(results, indent=2)
-        zf.writestr(f"{pdb_id}_pockets.json", results_json)
-        
-        # Add a simple summary text file
-        summary_lines = []
-        for rank, pocket in results.items():
-            summary_lines.append(f"Pocket {rank}: {pocket['prob']}")
-            summary_lines.append(f"Residues: {pocket['residues']}")
-            summary_lines.append("")
-        
-        zf.writestr(f"{pdb_id}_summary.txt", "\n".join(summary_lines))
-    
-    return send_file(zip_path, as_attachment=True, download_name=f"{pdb_id}_results.zip")
+    available_predictors = list(predictor_config.PREDICTORS.keys())
+    return {
+        "predictors": available_predictors,
+        "default": predictor_config.DEFAULT_MODEL
+    }
+
+
+@app.errorhandler(404)
+def not_found(error):
+    """Handle 404 errors."""
+    return {
+        "error": "Endpoint not found",
+        "error_type": "NotFoundError",
+        "available_endpoints": ["/api", "/health", "/predictors"]
+    }, 404
+
+
+@app.errorhandler(405)
+def method_not_allowed(error):
+    """Handle 405 errors."""
+    return {
+        "error": "Method not allowed",
+        "error_type": "MethodNotAllowedError"
+    }, 405
+
 
 if __name__ == '__main__':
-    app.run(debug=True, port=5527)
+    app.run(
+        debug=app_config.DEBUG,
+        host=app_config.HOST,
+        port=app_config.PORT
+    )
