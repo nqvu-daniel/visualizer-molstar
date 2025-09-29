@@ -13,11 +13,11 @@ This framework provides a unified platform for:
 ## 🧬 Supported Models
 
 ### Currently Integrated
-- **PASSer** (Tian et al., 2023) - Fast ensemble-based prediction via API
-  - Ensemble model
-  - AutoML variant
-  - Ranking model
-- **FPocket** - Cavity detection algorithm (requires installation, see setup below)
+- **PASSer** (Tian et al., 2023) - Allosteric site prediction via API
+  - `ensemble` - Ensemble model (recommended)
+  - `automl` - AutoML variant
+  - `rank` - Ranking model
+- **FPocket** - Geometry-based pocket detection (**Note:** Only identifies pockets, no allosteric prediction)
 
 ### Ready for Integration
 - **DeepAllo** - Deep learning-based predictor (implementation pending)
@@ -210,13 +210,14 @@ Update the model dropdown in `frontend/src/App.tsx`:
 
 ## 📊 Model Comparison
 
-| Model | Method | Speed | Accuracy | Requirements |
-|-------|--------|-------|----------|--------------|
-| PASSer Ensemble | ML Ensemble | Fast | High | API access |
-| PASSer AutoML | AutoML | Fast | Medium | API access |
-| DeepAllo | Deep Learning | Medium | High | GPU recommended |
-| FPocket | Geometry | Very Fast | Medium | None |
-| Custom | Varies | Varies | Varies | User-defined |
+| Model | Method | Speed | Accuracy | Allosteric Prediction | Requirements |
+|-------|--------|-------|----------|----------------------|--------------|
+| PASSer Ensemble | ML Ensemble | Fast | High | ✓ Yes | API access |
+| PASSer AutoML | AutoML | Fast | Medium | ✓ Yes | API access |
+| PASSer Rank | Ranking | Fast | Medium | ✓ Yes | API access |
+| DeepAllo | Deep Learning | Medium | High | ✓ Yes | GPU recommended |
+| FPocket | Geometry | Very Fast | N/A | ✗ **No** (pockets only) | None |
+| Custom | Varies | Varies | Varies | Varies | User-defined |
 
 ## 🗂️ Project Structure
 

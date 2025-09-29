@@ -32,10 +32,7 @@ export class PredictionService {
 
     this.client = axios.create({
       baseURL: this.config.baseURL,
-      timeout: this.config.timeout,
-      headers: {
-        'Content-Type': 'multipart/form-data'
-      }
+      timeout: this.config.timeout
     });
 
     this.setupInterceptors();
@@ -99,11 +96,11 @@ export class PredictionService {
   async predict(formData: PredictionFormData): Promise<PredictionResults> {
     const requestData = new FormData();
     requestData.append('pdb', formData.pdbId);
-    requestData.append('chain', formData.chain);
+    requestData.append('chain', formData.chain ?? '');
     requestData.append('model', formData.model);
 
     if (formData.file) {
-      requestData.append('file', formData.file);
+      requestData.append('pdbFile', formData.file);
     }
 
     try {

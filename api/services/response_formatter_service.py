@@ -6,8 +6,9 @@ import json
 import tempfile
 import zipfile
 import os
+import shutil
 from typing import Dict, Any, Optional
-from flask import jsonify, send_file, Response
+from flask import jsonify, send_file, Response, after_this_request
 
 from models import PredictionResult
 from models.prediction import OutputFormat
@@ -95,6 +96,16 @@ class ResponseFormatterService:
                 detailed_json = json.dumps(detailed_data, indent=2)
                 zf.writestr(f"{pdb_id}_detailed.json", detailed_json)
             
+            # Ensure temporary artifacts are cleaned up after the response is sent
+            @after_this_request
+            def cleanup_temp_files(response):
+                try:
+                    if os.path.exists(zip_path):
+                        os.remove(zip_path)
+                finally:
+                    shutil.rmtree(temp_dir, ignore_errors=True)
+                return response
+
             # Return ZIP file
             download_name = f"{pdb_id}_allosteric_sites.zip"
             return send_file(
@@ -108,6 +119,7 @@ class ResponseFormatterService:
             # Clean up temp file if something goes wrong
             if os.path.exists(zip_path):
                 os.remove(zip_path)
+            shutil.rmtree(temp_dir, ignore_errors=True)
             raise ValidationError(f"Failed to create ZIP response: {str(e)}")
     
     def _generate_summary_text(self, result: PredictionResult, pdb_id: str) -> str:

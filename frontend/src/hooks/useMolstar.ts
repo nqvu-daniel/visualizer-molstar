@@ -13,16 +13,19 @@ export const useMolstar = ({ onLog }: UseMolstarProps) => {
   const [isInitialized, setIsInitialized] = useState(false);
   const molstarRef = useRef<HTMLDivElement>(null);
   const initializingRef = useRef(false);
+  const pluginRef = useRef<PluginUIContext | null>(null);
 
   useEffect(() => {
+    let isMounted = true;
+
     const initializeMolstar = async () => {
-      if (!molstarRef.current || initializingRef.current || plugin) return;
-      
+      if (!molstarRef.current || initializingRef.current || pluginRef.current) return;
+
       initializingRef.current = true;
 
       try {
         onLog('Initializing Mol* viewer...', 'info');
-        
+
         const molstarPlugin = await createPluginUI({
           target: molstarRef.current,
           render: renderReact18,
@@ -35,7 +38,7 @@ export const useMolstar = ({ onLog }: UseMolstarProps) => {
                 regionState: {
                   left: 'full',
                   top: 'hidden',
-                  right: 'hidden', 
+                  right: 'hidden',
                   bottom: 'hidden'
                 }
               }
@@ -46,10 +49,16 @@ export const useMolstar = ({ onLog }: UseMolstarProps) => {
           }
         });
 
+        if (!isMounted) {
+          molstarPlugin.dispose();
+          return;
+        }
+
+        pluginRef.current = molstarPlugin;
         setPlugin(molstarPlugin);
         setIsInitialized(true);
         onLog('Mol* viewer initialized successfully', 'success');
-        
+
       } catch (err) {
         console.error('Failed to initialize Mol*:', err);
         onLog('Failed to initialize Mol* viewer', 'error');
@@ -57,17 +66,19 @@ export const useMolstar = ({ onLog }: UseMolstarProps) => {
         initializingRef.current = false;
       }
     };
-    
+
     initializeMolstar();
-    
+
     return () => {
-      if (plugin) {
-        plugin.dispose();
-        setPlugin(null);
-        setIsInitialized(false);
+      isMounted = false;
+      initializingRef.current = false;
+
+      if (pluginRef.current) {
+        pluginRef.current.dispose();
+        pluginRef.current = null;
       }
     };
-  }, []); // Remove onLog from dependencies
+  }, [onLog]);
 
   const loadStructure = useCallback(async (pdbId: string): Promise<boolean> => {
     if (!plugin) {
@@ -86,9 +97,16 @@ export const useMolstar = ({ onLog }: UseMolstarProps) => {
         url: structureUrl,
         isBinary: false
       }, { state: { isGhost: true } });
-      
+
       const trajectory = await plugin.builders.structure.parseTrajectory(data, 'pdb');
-      await plugin.builders.structure.hierarchy.applyPreset(trajectory, 'all-models');
+
+      const trajectoryData = trajectory?.obj?.data as { frameCount?: number } | undefined;
+      const frameCount = trajectoryData?.frameCount ?? 1;
+      const preset = frameCount > 1 ? 'all-models' : 'default';
+
+      onLog(`Applying Mol* preset '${preset}' for trajectory with ${frameCount} model${frameCount === 1 ? '' : 's'}`, 'info');
+
+      await plugin.builders.structure.hierarchy.applyPreset(trajectory, preset);
       
       onLog(`Structure ${pdbId} loaded successfully`, 'success');
       return true;

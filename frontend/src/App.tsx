@@ -13,10 +13,10 @@ import LoggingTerminal from './components/terminal/LoggingTerminal';
 import { useMolstar } from './hooks/useMolstar';
 
 // Services
-import { apiService } from './services/api';
+import { predictionService } from './services/PredictionService';
 
 // Types
-import { PredictionResults, PredictionFormData } from './types';
+import { PredictionResults, PredictionFormData } from './types/prediction';
 
 function App() {
   // State
@@ -25,6 +25,7 @@ function App() {
   const [error, setError] = useState<string | null>(null);
   const [visiblePockets, setVisiblePockets] = useState<Set<string>>(new Set());
   const [logs, setLogs] = useState<string[]>([]);
+  const [currentModel, setCurrentModel] = useState<string | undefined>(undefined);
   
   // Logging function - memoized to prevent re-renders
   const addLog = useCallback((message: string, type: 'info' | 'error' | 'success' = 'info') => {
@@ -43,18 +44,30 @@ function App() {
     addLog('=== FORM SUBMISSION EVENT ===', 'info');
     setLoading(true);
     setError(null);
-    
+    setCurrentModel(formData.model);
+
     addLog(`Starting prediction for PDB: ${formData.pdbId}, Chain: ${formData.chain}, Model: ${formData.model}`, 'info');
     
     try {
-      const response = await apiService.predict({
-        pdbId: formData.pdbId,
-        chain: formData.chain,
-        model: formData.model
-      });
-      
-      setResults(response);
-      addLog(`Prediction completed. Found ${Object.keys(response).length} pockets`, 'success');
+      const response = await predictionService.predict(formData);
+
+      if (!predictionService.validateResults(response)) {
+        throw new Error('Prediction results were returned in an unexpected format.');
+      }
+
+      const normalizedResults = predictionService.normalizeResults(response);
+
+      setResults(normalizedResults);
+      const pocketsFound = Object.keys(normalizedResults).length;
+      addLog(`Prediction completed. Found ${pocketsFound} pockets`, 'success');
+
+      const statistics = predictionService.getStatistics(normalizedResults);
+      if (statistics) {
+        addLog(
+          `Pocket probabilities → avg: ${statistics.averageProbability.toFixed(2)}, max: ${statistics.maxProbability.toFixed(2)}, min: ${statistics.minProbability.toFixed(2)}`,
+          'info'
+        );
+      }
       
       // Load structure in Mol*
       if (plugin) {
@@ -197,11 +210,12 @@ function App() {
           )}
         
           {results && !error && (
-            <PocketResults 
+            <PocketResults
               results={results}
               visiblePockets={visiblePockets}
               onTogglePocketVisibility={togglePocketVisibility}
               onLog={addLog}
+              model={currentModel}
             />
           )}
         </div>
